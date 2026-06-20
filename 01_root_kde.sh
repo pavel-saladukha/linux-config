@@ -114,6 +114,8 @@ dnf remove -y *nvidia* --exclude=nvidia-gpu-firmware
 dnf install -y akmod-nvidia-580xx xorg-x11-drv-nvidia-580xx-cuda
 
 #Codecs
+# Swap stub ffmpeg-free with full RPM Fusion ffmpeg (H.264/H.265/AAC + HW accel)
+dnf swap -y ffmpeg-free ffmpeg --allowerasing
 dnf install -y \
 	gstreamer1-plugins-{bad-\*,good-\*,base} \
 	gstreamer1-plugin-openh264 \
