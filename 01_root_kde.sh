@@ -61,6 +61,7 @@ dnf install -y \
 	coreutils \
 	dkms \
 	dnf-plugins-core \
+	doublecmd-qt \
 	duf \
 	edk2-tools \
 	efibootmgr \
@@ -71,6 +72,7 @@ dnf install -y \
 	grep \
 	helm \
 	htop \
+	hw-probe \
 	inxi \
 	jq \
 	kernel-devel-`uname -r` \
@@ -97,6 +99,10 @@ dnf install -y \
 	xrandr \
 	xsensors
 
+# Topgrade
+dnf copr enable -y lilay/topgrade
+dnf install -y topgrade
+
 #Python3
 dnf install -y \
 	python3 \
@@ -104,8 +110,8 @@ dnf install -y \
 	python3-pip
 
 #Nvidia
-dnf install akmod-nvidia -y
-dnf install xorg-x11-drv-nvidia-cuda -y
+dnf remove -y *nvidia* --exclude=nvidia-gpu-firmware
+dnf install -y akmod-nvidia-580xx xorg-x11-drv-nvidia-580xx-cuda
 
 #Codecs
 dnf install -y \
@@ -209,11 +215,12 @@ flatpak install flathub -y \
 	io.github.flattool.Warehouse \
 	io.github.thetumultuousunicornofdarkness.cpu-x \
 	it.mijorus.gearlever \
-	net.cozic.joplin_desktop \
+	net.davidotek.pupgui2 \
 	net.nokyan.Resources \
 	org.chromium.Chromium \
 	org.libreoffice.LibreOffice \
 	org.mozilla.Thunderbird \
+	page.tesk.Refine \
 	org.qbittorrent.qBittorrent \
 	org.telegram.desktop \
 	org.videolan.VLC \

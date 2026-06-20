@@ -10,7 +10,6 @@ bitwarden_version="2026.5.0"
 joplin_version="3.6.14"
 zettlr_version="4.6.0"
 leocad_version="25.09"
-hw_probe_version="1.6.5"
 
 echo "Downloading AppImages into ~/AppImages..."
 
@@ -31,9 +30,6 @@ wget -q "https://github.com/Zettlr/Zettlr/releases/download/v${zettlr_version}/Z
 
 # 6. LeoCAD
 wget -q "https://github.com/leozide/leocad/releases/download/v${leocad_version}/LeoCAD-Linux-${leocad_version}-x86_64.AppImage" -O "${HOME}/AppImages/LeoCAD.AppImage"
-
-# 7. Hardware Probe
-wget -q "https://github.com/linuxhw/hw-probe/releases/download/v${hw_probe_version}/hw-probe-${hw_probe_version}-189-x86_64.AppImage" -O "${HOME}/AppImages/hardware_probe.AppImage"
 
 # Make them executable
 chmod +x ${HOME}/AppImages/*.AppImage
@@ -108,5 +104,47 @@ kwriteconfig6 --file plasma-localerc --group Formats --key LANG "be_BY.UTF-8"
 # 5. Taskbar favorite apps (Plasma 6 panel configuration)
 kwriteconfig6 --file plasma-org.kde.plasma.desktop-appletsrc --group ActionPlugins --group RightButton --key FavoriteApps "org.mozilla.firefox.desktop,org.kde.konsole.desktop,org.mozilla.Thunderbird.desktop,org.telegram.desktop.desktop,net.cozic.joplin_desktop.desktop"
 
+# 6. Double-click to open files (default in GNOME/Windows)
+kwriteconfig6 --file kdeglobals --group KDE --key SingleClick "false"
+
+# 7. Speed up UI Animations (0.5 = 2x faster than default)
+kwriteconfig6 --file kwinrc --group Globals --key AnimationDurationFactor "0.5"
+
+# 8. Dolphin File Manager tweaks
+# - Show hidden files by default
+kwriteconfig6 --file dolphinrc --group General --key ShowHiddenFiles "true"
+# - Show full path in the title bar
+kwriteconfig6 --file dolphinrc --group General --key ShowFullPathInTitlebar "true"
+# - Remember view properties for each folder separately
+kwriteconfig6 --file dolphinrc --group General --key GlobalViewProps "false"
+# - Default to Details View with expandable folders (Tree View like VS Code)
+kwriteconfig6 --file dolphinrc --group MainWindow --key Mode "Details"
+kwriteconfig6 --file dolphinrc --group Views/DetailsMode --key ExpandableFolders "true"
+
+# 9. Enable Built-in Night Color (Night Light)
+kwriteconfig6 --file kwinrc --group NightColor --key Active "true"
+kwriteconfig6 --file kwinrc --group NightColor --key Mode "Automatic"
+# - Warm temperature (3800K is a comfortable warm white balance)
+kwriteconfig6 --file kwinrc --group NightColor --key NightTemperature "3800"
+
+# 10. Snappy Window Snapping (Tighten snap zones to 10px)
+kwriteconfig6 --file kwinrc --group Windows --key BorderSnapZone "10"
+kwriteconfig6 --file kwinrc --group Windows --key WindowSnapZone "10"
+
+# 11. Baloo Search Indexer Exclusions (Skip build/cache folders and heavy developer files)
+mkdir -p ${HOME}/.config
+tee -a ${HOME}/.config/baloofilerc << 'EOF'
+[Basic Settings]
+Indexing-Enabled=true
+
+[Exclude Folders]
+folders[$e]=$HOME/.cache,$HOME/node_modules,$HOME/.npm,$HOME/.gradle,$HOME/.m2,$HOME/target,$HOME/dist
+
+[Exclude Filters]
+exclude filters=*.tmp,*.log,*.obj,*.o,*.class,*.meta,*.git,*.exe,*.lock
+exclude filters version=2
+EOF
+
 # Notify KWin/Plasma config systems to reload settings dynamically
 dbus-send --session --dest=org.kde.KWin --type=method_call /KWin reconfigure
+
