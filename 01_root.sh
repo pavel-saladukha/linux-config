@@ -1,6 +1,15 @@
 #!/bin/bash
+set -euo pipefail
 
-cp -f dnf.conf /etc/dnf/dnf.conf
+if [[ $EUID != 0 || -z ${SUDO_USER:-} || $SUDO_USER == root || $(uname -m) != x86_64 ||
+      $# != 0 ]]; then
+    echo 'Run sudo bash 01_root.sh from a regular user account on x86_64.' >&2
+    exit 1
+fi
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+
+# Apply local DNF settings without replacing the main configuration file.
+install -D -m 644 dnf.conf /etc/dnf/libdnf5.conf.d/80-linux-config.conf
 
 #RPM Fusion
 dnf install -y \
@@ -8,85 +17,50 @@ dnf install -y \
 dnf install -y \
   https://download1.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-$(rpm -E %fedora).noarch.rpm
 
-#Remove everything unused
-dnf remove @libreoffice -y
-dnf group remove -y \
-	container-management \
-	libreoffice
-
-dnf remove -y \
-	libreoffice-* \
-	totem \
-	rhythmbox \
-	gnome-boxes \
-	gnome-contacts \
-	gnome-connections \
-	evolution \
-	evolution-ews \
-	evolution-ews-langpacks \
-	evolution-langpacks \
-	podman \
-	docker \
-	docker-client \
-	docker-client-latest \
-	docker-common \
-	docker-latest \
-	docker-latest-logrotate \
-	docker-logrotate \
-	docker-selinux \
-	docker-engine-selinux \
-	docker-engine
-
-dnf autoremove -y
-
 #Upgrade
-dnf check-update
 dnf upgrade -y
-dnf autoremove -y
 
-#Firewall
+# Use the Fedora firewall and preserve its zone configuration.
+dnf install -y firewalld
+systemctl enable --now firewalld.service
+
+# DNF
+# Keep package and Flatpak lists in alphabetical order within each command.
 dnf install -y \
-	ufw
-
-ufw disable
-ufw limit 22/tcp
-ufw allow 80/tcp
-ufw allow 443/tcp
-ufw default deny incoming
-ufw default allow outgoing
-ufw enable
-
-#DNF
-dnf install -y \
+	ansible \
 	bash \
 	blueman \
 	bluez \
 	bluez-tools \
 	btop \
 	coreutils \
+	curl \
 	dkms \
 	dnf-plugins-core \
 	duf \
 	edk2-tools \
 	efibootmgr \
 	fastfetch \
+	flatpak \
 	fuse-sshfs \
 	genisoimage \
+	gnome-shell-extension-appindicator \
 	gnome-tweaks \
 	gparted \
 	grep \
 	helm \
 	htop \
+	hw-probe \
 	inxi \
 	jq \
-	kernel-devel-`uname -r` \
+	kernel-devel-matched \
 	kernel-headers \
 	lm_sensors \
 	make \
 	procps \
+	python3-gobject \
 	rclone \
 	rclone-browser \
-	redhat-lsb \
 	screenkey \
 	sed \
 	spice-gtk-tools \
@@ -103,64 +77,68 @@ dnf install -y \
 	xrandr \
 	xsensors
 
+# Topgrade
+dnf copr enable -y lilay/topgrade
+dnf install -y topgrade
+
 #Python3
 dnf install -y \
 	python3 \
-	python3-virtualenv \
-	python3-pip
+	python3-pip \
+	python3-virtualenv
 
-#Nvidia
-dnf install akmod-nvidia -y
-dnf install xorg-x11-drv-nvidia-cuda -y
+# NVIDIA 580 driver for the current machine.
+if [[ ${INSTALL_NVIDIA_580:-0} == 1 ]]; then
+    dnf install -y akmod-nvidia-580xx nvidia-vaapi-driver xorg-x11-drv-nvidia-580xx-cuda
+fi
 
 #Codecs
+if rpm -q ffmpeg-free >/dev/null; then
+    dnf swap -y ffmpeg-free ffmpeg --allowerasing
+fi
 dnf install -y \
-	gstreamer1-plugins-{bad-\*,good-\*,base} \
-	gstreamer1-plugin-openh264 \
 	gstreamer1-libav \
+	gstreamer1-plugin-openh264 \
+	gstreamer1-plugins-{bad-\*,base,good-\*} \
 	intel-media-driver \
 	lame\* \
 	--exclude=gstreamer1-plugins-bad-free-devel \
-	--exclude=lame-devel \
-    nvidia-vaapi-driver
-dnf group upgrade --with-optional --allowerasing -y \
-	multimedia
+	--exclude=lame-devel
+dnf group install --with-optional --allowerasing -y multimedia
 
 #Docker
-dnf config-manager addrepo --from-repofile=https://download.docker.com/linux/fedora/docker-ce.repo
+dnf config-manager addrepo --overwrite --from-repofile=https://download.docker.com/linux/fedora/docker-ce.repo
 dnf install -y \
-	docker-ce \
-	docker-ce-cli \
 	containerd.io \
 	docker-buildx-plugin \
+	docker-ce \
+	docker-ce-cli \
 	docker-compose-plugin
 
-groupadd docker
-usermod -aG docker ${SUDO_USER}
-systemctl enable docker.service --now
-systemctl start docker.service
+groupadd -f docker
+usermod -aG docker "${SUDO_USER}"
+systemctl enable --now docker.service
 
 #Virtualization
 dnf install -y \
 	distrobox
 dnf group install --with-optional -y \
-	virtualization \
-	vagrant 
+	vagrant \
+	virtualization
 
-usermod -aG libvirt ${SUDO_USER}
-systemctl enable libvirtd.service --now
-systemctl start libvirtd.service
+usermod -aG libvirt "${SUDO_USER}"
+systemctl enable --now libvirtd.service
 
 #k3d
 wget -q -O - https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
 
 #Terraform
-dnf config-manager addrepo --from-repofile=https://rpm.releases.hashicorp.com/fedora/hashicorp.repo
+dnf config-manager addrepo --overwrite --from-repofile=https://rpm.releases.hashicorp.com/fedora/hashicorp.repo
 dnf install -y \
 	terraform
 
 #VSCodium
-tee -a /etc/yum.repos.d/vscodium.repo << 'EOF'
+tee /etc/yum.repos.d/vscodium.repo << 'EOF'
 [gitlab.com_paulcarroty_vscodium_repo]
 name=gitlab.com_paulcarroty_vscodium_repo
 baseurl=https://paulcarroty.gitlab.io/vscodium-deb-rpm-repo/rpms/
@@ -172,60 +150,47 @@ metadata_expire=1h
 EOF
 dnf install codium -y
 
-#AWS CLI
-curl -s "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
-unzip awscliv2.zip
-./aws/install
-rm awscliv2.zip
-rm -rf aws
+# Install CLI tools. Keep their downloads in a temporary directory.
+(
+    work_dir=$(mktemp -d)
+    trap 'rm -rf -- "$work_dir"' EXIT
+    cd -- "$work_dir"
 
-curl --output-dir /tmp -sLO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-install -o root -g root -m 0755 /tmp/kubectl /usr/local/bin/kubectl
-
-wget -q https://github.com/TheAssassin/AppImageLauncher/releases/download/v2.2.0/appimagelauncher-2.2.0-travis995.0f91801.x86_64.rpm -O appimagelauncher.rpm
-rpm -Uvh appimagelauncher.rpm
-rm -f appimagelauncher.rpm
-
-wget -q https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -O /usr/local/bin/yq
-chmod +x /usr/local/bin/yq
+    curl -fsSL --retry 2 https://awscli.amazonaws.com/v2/install.sh -o install-aws-cli.sh
+    bash install-aws-cli.sh --system
+)
+bash scripts/linux-config-update-cli
 
 rpm -v --import https://download.sublimetext.com/sublimehq-rpm-pub.gpg
-dnf config-manager addrepo --from-repofile=https://download.sublimetext.com/rpm/stable/x86_64/sublime-text.repo
+dnf config-manager addrepo --overwrite --from-repofile=https://download.sublimetext.com/rpm/stable/x86_64/sublime-text.repo
 dnf install -y \
-	sublime-text \
-	sublime-merge
+	sublime-merge \
+	sublime-text
 
-dnf check-update
-dnf upgrade -y
-dnf autoremove -y
+# Flatpak
+flatpak remote-add --system --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 
-#FLATPAK
-flatpak update -y
-flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-flatpak update -y
-
-flatpak install flathub -y \
+flatpak install --system -y flathub \
+	app.freelens.Freelens \
+	com.bitwarden.desktop \
 	com.calibre_ebook.calibre \
 	com.discordapp.Discord \
-	com.github.PintaProject.Pinta \
 	com.github.maoschanz.drawing \
+	com.github.PintaProject.Pinta \
 	com.github.tchx84.Flatseal \
 	com.google.Chrome \
 	com.mattjakeman.ExtensionManager \
 	com.rafaelmardojai.Blanket \
-	com.skype.Client \
 	io.github.flattool.Warehouse \
 	io.github.thetumultuousunicornofdarkness.cpu-x \
-	net.cozic.joplin_desktop \
+	it.mijorus.gearlever \
 	net.nokyan.Resources \
 	org.chromium.Chromium \
 	org.gnome.Extensions \
 	org.gnome.PowerStats \
 	org.libreoffice.LibreOffice \
-	org.mozilla.Thunderbird \
+	org.mozilla.thunderbird \
 	org.qbittorrent.qBittorrent \
 	org.telegram.desktop \
 	org.videolan.VLC \
 	us.zoom.Zoom
-
-flatpak update -y

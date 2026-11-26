@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+set -euo pipefail
+shopt -s inherit_errexit
+
+if [[ $EUID == 0 || $(uname -m) != x86_64 || $# != 0 ]]; then
+    echo 'Run setup-appimages as a regular user on x86_64.' >&2
+    exit 1
+fi
+
+gearlever=(flatpak run it.mijorus.gearlever)
+app_dir="$HOME/AppImages"
+mkdir -p "$app_dir"
+exec 9>"$app_dir/.linux-config.lock"
+flock 9
+
+work_dir=$(mktemp -d "$app_dir/.linux-config.XXXXXX")
+trap 'rm -rf -- "$work_dir"' EXIT
+
+installed=$("${gearlever[@]}" --list-installed --json)
+jq -e '.schema_version == 1 and (.installed | type == "array")' <<< "$installed" >/dev/null
+
+setup_app() {
+    local name=$1 manager=$2 source=$3 pattern=${4:-} glob=${5:-} install_missing=${6:-yes}
+    local entry path release asset url digest file
+    entry=$(jq -c --arg name "$name" '
+        [.installed[] | select((.name == $name or (.name | startswith($name + " ("))) and (.path | type == "string"))]
+        | if length > 1 then error("More than one launcher for " + $name)
+          else .[0] end
+    ' <<< "$installed")
+
+    if [[ $entry != null ]]; then
+        path=$(jq -er .path <<< "$entry")
+        if [[ ! -f $path ]]; then
+            echo "The $name launcher points to a missing file at $path. Remove the stale launcher and try again." >&2
+            return 1
+        fi
+    elif [[ $install_missing == yes ]]; then
+        echo "Install $name with Gear Lever." >&2
+        if [[ $manager == GithubUpdater ]]; then
+            release=$(curl -fsSL --retry 2 "https://api.github.com/repos/$source/releases/latest")
+            asset=$(jq -ce --arg pattern "$pattern" '
+                [.assets[] | select(.name | test($pattern))]
+                | if length == 1 then .[0] else error("Expected one AppImage asset") end
+            ' <<< "$release")
+            url=$(jq -er .browser_download_url <<< "$asset")
+            digest=$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))' <<< "$asset")
+        else
+            url=$source
+            digest=
+        fi
+
+        file="$work_dir/$name.AppImage"
+        curl -fsSL --retry 2 "$url" -o "$file"
+        if [[ -n $digest ]]; then
+            printf '%s  %s\n' "${digest#sha256:}" "$file" | sha256sum --check >&2
+        fi
+        chmod u+x "$file"
+        "${gearlever[@]}" --integrate "$file" --yes >&2
+        installed=$("${gearlever[@]}" --list-installed --json)
+        entry=$(jq -ce --arg name "$name" '.installed[] | select(.name == $name or (.name | startswith($name + " (")))' <<< "$installed")
+        path=$(jq -er .path <<< "$entry")
+        if [[ ! -f $path || $path == "$work_dir/"* ]]; then
+            echo "Gear Lever did not install $name outside the download directory." >&2
+            return 1
+        fi
+    else
+        return 0
+    fi
+
+    if [[ $manager == GithubUpdater ]]; then
+        "${gearlever[@]}" --set-update-source "$path" --manager "$manager" \
+            "repo=$source" "repo_filename=$glob" allow_prereleases=false >&2
+    else
+        "${gearlever[@]}" --set-update-source "$path" --manager "$manager" "url=$source" >&2
+    fi
+
+    jq -er '.desktop_id | select(test("^[A-Za-z0-9_.-]+\\.desktop$"))' <<< "$entry"
+}
+
+joplin_desktop=$(setup_app Joplin GithubUpdater laurent22/joplin '^Joplin-[0-9]+\.[0-9]+\.[0-9]+\.AppImage$' 'Joplin-[0-9]*.AppImage')
+setup_app Viber StaticFileUpdater https://download.cdn.viber.com/desktop/Linux/viber.AppImage >/dev/null
+setup_app LeoCAD GithubUpdater leozide/leocad '' 'LeoCAD-Linux-*-x86_64.AppImage' no >/dev/null
+printf '%s\n' "$joplin_desktop"

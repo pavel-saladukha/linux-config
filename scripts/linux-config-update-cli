@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# != 0 || $(uname -m) != x86_64 ]]; then
+    echo 'Run linux-config-update-cli on x86_64.' >&2
+    exit 1
+fi
+
+work_dir=$(mktemp -d)
+trap 'rm -rf -- "$work_dir"' EXIT
+cd -- "$work_dir"
+
+kubectl_version=$(curl -fsSL --retry 2 https://dl.k8s.io/release/stable.txt)
+[[ $kubectl_version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+kubectl_url="https://dl.k8s.io/release/$kubectl_version/bin/linux/amd64/kubectl"
+curl -fsSL --retry 2 "$kubectl_url" -o kubectl
+kubectl_digest=$(curl -fsSL --retry 2 "$kubectl_url.sha256")
+[[ $kubectl_digest =~ ^[0-9a-f]{64}$ ]]
+printf '%s  kubectl\n' "$kubectl_digest" | sha256sum --check
+
+release=$(curl -fsSL --retry 2 https://api.github.com/repos/mikefarah/yq/releases/latest)
+asset=$(jq -ce '.assets[] | select(.name == "yq_linux_amd64")' <<< "$release")
+digest=$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))' <<< "$asset")
+url=$(jq -er .browser_download_url <<< "$asset")
+curl -fsSL --retry 2 "$url" -o yq
+printf '%s  yq\n' "${digest#sha256:}" | sha256sum --check
+
+as_root=()
+if [[ $EUID != 0 ]]; then
+    as_root=(sudo)
+fi
+
+install_cli() (
+    local name=$1
+    local destination="/usr/local/bin/$name"
+    temporary=$("${as_root[@]}" mktemp "/usr/local/bin/.$name.XXXXXX")
+    trap '"${as_root[@]}" rm -f -- "$temporary"' EXIT
+    "${as_root[@]}" install -m 755 -- "$name" "$temporary"
+    "${as_root[@]}" mv -Tf -- "$temporary" "$destination"
+    trap - EXIT
+)
+
+install_cli kubectl
+install_cli yq

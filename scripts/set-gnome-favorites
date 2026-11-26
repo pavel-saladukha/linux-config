@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+import re
+import sys
+
+from gi.repository import Gio
+
+joplin = sys.argv[1]
+shell = Gio.Settings.new("org.gnome.shell")
+favorites = shell.get_strv("favorite-apps")
+
+updated = []
+for favorite in favorites:
+    if favorite in {"org.mozilla.Thunderbird.desktop", "org.mozilla.thunderbird_esr.desktop"}:
+        favorite = "org.mozilla.thunderbird.desktop"
+    if favorite == "net.cozic.joplin_desktop.desktop" or re.fullmatch(
+        r"joplin(?:\.appimage(?:_[A-Za-z0-9_-]+)?)?\.desktop", favorite
+    ):
+        favorite = joplin
+    if favorite not in updated:
+        updated.append(favorite)
+
+if joplin not in updated:
+    updated.append(joplin)
+
+if updated != favorites:
+    if not shell.set_strv("favorite-apps", updated):
+        sys.exit("GNOME could not save the favorite applications.")
+    Gio.Settings.sync()

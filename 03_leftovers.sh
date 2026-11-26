@@ -1,8 +1,14 @@
 #!/bin/bash
+set -u
 
-gnome-extensions enable AlphabeticalAppGrid@stuarthayhurst
-gnome-extensions enable blur-my-shell@aunetx
-gnome-extensions enable PrivacyMenu@stuarthayhurst
-gnome-extensions enable trayIconsReloaded@selfmade.pl
-gnome-extensions enable nightthemeswitcher@romainvigier.fr
-gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com
+status=0
+
+for uuid in \
+    AlphabeticalAppGrid@stuarthayhurst \
+    blur-my-shell@aunetx \
+    PrivacyMenu@stuarthayhurst \
+    nightthemeswitcher@romainvigier.fr \
+    appindicatorsupport@rgcjonas.gmail.com; do
+    gnome-extensions enable "$uuid" || status=1
+done
+exit "$status"
