@@ -20,7 +20,7 @@ installed=$("${gearlever[@]}" --list-installed --json)
 jq -e '.schema_version == 1 and (.installed | type == "array")' <<< "$installed" >/dev/null
 
 setup_app() {
-    local name=$1 manager=$2 source=$3 pattern=${4:-} glob=${5:-} install_missing=${6:-yes}
+    local name=$1 manager=$2 source=$3 pattern=${4:-} glob=${5:-}
     local entry path release asset url digest file
     entry=$(jq -c --arg name "$name" '
         [.installed[] | select((.name == $name or (.name | startswith($name + " ("))) and (.path | type == "string"))]
@@ -34,7 +34,7 @@ setup_app() {
             echo "The $name launcher points to a missing file at $path. Remove the stale launcher and try again." >&2
             return 1
         fi
-    elif [[ $install_missing == yes ]]; then
+    else
         echo "Install $name with Gear Lever." >&2
         if [[ $manager == GithubUpdater ]]; then
             release=$(curl -fsSL --retry 2 "https://api.github.com/repos/$source/releases/latest")
@@ -63,8 +63,6 @@ setup_app() {
             echo "Gear Lever did not install $name outside the download directory." >&2
             return 1
         fi
-    else
-        return 0
     fi
 
     if [[ $manager == GithubUpdater ]]; then
@@ -79,5 +77,5 @@ setup_app() {
 
 joplin_desktop=$(setup_app Joplin GithubUpdater laurent22/joplin '^Joplin-[0-9]+\.[0-9]+\.[0-9]+\.AppImage$' 'Joplin-[0-9]*.AppImage')
 setup_app Viber StaticFileUpdater https://download.cdn.viber.com/desktop/Linux/viber.AppImage >/dev/null
-setup_app LeoCAD GithubUpdater leozide/leocad '' 'LeoCAD-Linux-*-x86_64.AppImage' no >/dev/null
+setup_app LeoCAD GithubUpdater leozide/leocad '^LeoCAD-Linux-[0-9.]+-x86_64[.]AppImage$' 'LeoCAD-Linux-*-x86_64.AppImage' >/dev/null
 printf '%s\n' "$joplin_desktop"

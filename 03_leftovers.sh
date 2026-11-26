@@ -8,7 +8,8 @@ for uuid in \
     blur-my-shell@aunetx \
     PrivacyMenu@stuarthayhurst \
     nightthemeswitcher@romainvigier.fr \
-    appindicatorsupport@rgcjonas.gmail.com; do
+    appindicatorsupport@rgcjonas.gmail.com \
+    tilingshell@ferrarodomenico.com; do
     gnome-extensions enable "$uuid" || status=1
 done
 exit "$status"

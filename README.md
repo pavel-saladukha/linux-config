@@ -1,6 +1,6 @@
 # Fedora workstation setup
 
-The scripts target Fedora GNOME on x86-64. The root step adds RPM Fusion, Flathub, and the repositories for Docker, Terraform, VSCodium, Sublime Text, and Topgrade. It enables Fedora firewalld, Docker, and libvirt. The root step preserves firewalld zones and installs `dnf.conf` as a DNF5 drop-in. Settings in `/etc/dnf/dnf.conf` take precedence.
+The scripts target Fedora GNOME on x86-64. The root step adds RPM Fusion, Flathub, and the repositories for Cursor, Docker, Terraform, VSCodium, Sublime Text, and Topgrade. It enables Fedora firewalld, Docker, and libvirt. The root step preserves firewalld zones and installs `dnf.conf` as a DNF5 drop-in. Settings in `/etc/dnf/dnf.conf` take precedence.
 
 ## Before you reinstall
 
@@ -41,7 +41,7 @@ The rclone mount aliases create their mount folder under `~/cloud_mounts` when y
 
 ## Application updates
 
-Gear Lever manages Joplin and Viber. Setup also configures the stable GitHub source for an existing LeoCAD AppImage. Hardware Probe AppImages can use their embedded update source. Setup uses an existing launcher when Gear Lever reports one. For a new install it uses the publisher's release and checks the SHA-256 digest for GitHub assets. For updates, Gear Lever uses the publisher's stable GitHub releases for Joplin. It checks the size of Viber's download to detect changes.
+Gear Lever manages Joplin, LeoCAD, and Viber. An existing Hardware Probe AppImage can use its embedded source. New installs get Hardware Probe from Fedora. Setup uses an existing launcher when Gear Lever reports one. For a new install it uses the publisher's release and checks the SHA-256 digest for GitHub assets. For updates, Gear Lever uses the publisher's stable GitHub releases for Joplin and LeoCAD. It checks the size of Viber's download to detect changes.
 
 ```bash
 flatpak run it.mijorus.gearlever --list-installed --json
@@ -51,11 +51,11 @@ flatpak run it.mijorus.gearlever --update --all
 
 Gear Lever skips running AppImages. Quit Joplin before you apply its update. Open it again from the same desktop entry. To configure the update sources on an existing setup, run `bash scripts/setup-appimages` from the checkout. On GNOME, pass the Joplin desktop ID printed by that command to `python3 scripts/set-gnome-favorites` to repair an old favorite without running the other user settings.
 
-Bitwarden, Freelens, and Thunderbird Release use Flatpak. Hardware Probe and Ansible use Fedora packages. Existing AppImages and application data stay on disk during setup. If `ansible --version` still selects an old pip wrapper, use `/usr/bin/ansible --version` and check the entries in `~/.local/bin`. Etcher's current Linux releases use an RPM or a ZIP. Open Freelens and verify access to the Kubernetes contexts you use.
+Bitwarden, Freelens, and Thunderbird Release use Flatpak. The setup installs Cursor from its vendor repository and Etcher from its publisher's RPM release. Existing application data stays on disk during setup. Open Freelens and verify access to the Kubernetes contexts you use.
 
 SDKMAN is optional. Manage SDKMAN candidates with `sdk`. The user setup installs NVM when it is missing.
 
-For optional desktop or gaming tools, install Refine (`page.tesk.Refine`) or ProtonUp-Qt (`net.davidotek.pupgui2`) from Flathub.
+The Flatpak list matches the workstation's installed apps except for the Thunderbird ESR fallback. The RPM list includes the workstation tools and leaves Fedora to install their dependencies.
 
 Ollama is optional. If you use local models, follow the [Ollama Linux instructions](https://docs.ollama.com/linux). On a machine with the systemd service, use `systemctl status ollama` to check it and `ollama list` to list downloaded models.
 
@@ -76,7 +76,7 @@ For a local k3d or Docker test service, bind a published port to `127.0.0.1` whe
 
 ## Checks after setup
 
-- Run `ansible --version` and `flatpak list --app`.
+- Run `flatpak list --app` and open the applications you use.
 - In Gear Lever, confirm that Joplin has a GitHub source. Open Joplin from the desktop menu and check the version in **Help → About**.
 - Check `gnome-extensions list --enabled`.
 - If Docker, libvirt, or network services are in use, verify that they are available after the reboot. Manage inbound rules in the firewalld zone for the relevant interface.

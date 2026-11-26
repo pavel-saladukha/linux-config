@@ -27,23 +27,30 @@ systemctl enable --now firewalld.service
 # DNF
 # Keep package and Flatpak lists in alphabetical order within each command.
 dnf install -y \
-	ansible \
+	7zip \
 	bash \
 	blueman \
 	bluez \
 	bluez-tools \
 	btop \
+	btrfs-assistant \
+	compsize \
 	coreutils \
 	curl \
 	dkms \
 	dnf-plugins-core \
+	doublecmd-gtk \
 	duf \
 	edk2-tools \
 	efibootmgr \
 	fastfetch \
 	flatpak \
 	fuse-sshfs \
+	gamemode \
+	gamescope \
 	genisoimage \
+	git \
+	gnome-browser-connector \
 	gnome-shell-extension-appindicator \
 	gnome-tweaks \
 	gparted \
@@ -63,7 +70,9 @@ dnf install -y \
 	rclone-browser \
 	screenkey \
 	sed \
+	snapper \
 	spice-gtk-tools \
+	steam \
 	stress \
 	swtpm \
 	sysprof \
@@ -150,6 +159,17 @@ metadata_expire=1h
 EOF
 dnf install codium -y
 
+# Cursor
+tee /etc/yum.repos.d/cursor.repo << 'EOF'
+[cursor]
+name=Cursor
+baseurl=https://downloads.cursor.com/yumrepo
+enabled=1
+gpgcheck=1
+gpgkey=https://downloads.cursor.com/keys/anysphere.asc
+EOF
+dnf install -y cursor
+
 # Install CLI tools. Keep their downloads in a temporary directory.
 (
     work_dir=$(mktemp -d)
@@ -160,6 +180,24 @@ dnf install codium -y
     bash install-aws-cli.sh --system
 )
 bash scripts/linux-config-update-cli
+
+# Etcher ships an RPM through its GitHub releases.
+(
+    work_dir=$(mktemp -d)
+    trap 'rm -rf -- "$work_dir"' EXIT
+    cd -- "$work_dir"
+
+    release=$(curl -fsSL --retry 2 https://api.github.com/repos/balena-io/etcher/releases/latest)
+    asset=$(jq -ce '
+        [.assets[] | select(.name | test("^balena-etcher-[0-9.]+-[0-9]+[.]x86_64[.]rpm$"))]
+        | if length == 1 then .[0] else error("Expected one Etcher RPM") end
+    ' <<< "$release")
+    digest=$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))' <<< "$asset")
+    url=$(jq -er .browser_download_url <<< "$asset")
+    curl -fsSL --retry 2 "$url" -o balena-etcher.rpm
+    printf '%s  balena-etcher.rpm\n' "${digest#sha256:}" | sha256sum --check
+    dnf install -y ./balena-etcher.rpm
+)
 
 rpm -v --import https://download.sublimetext.com/sublimehq-rpm-pub.gpg
 dnf config-manager addrepo --overwrite --from-repofile=https://download.sublimetext.com/rpm/stable/x86_64/sublime-text.repo
@@ -172,25 +210,42 @@ flatpak remote-add --system --if-not-exists flathub https://flathub.org/repo/fla
 
 flatpak install --system -y flathub \
 	app.freelens.Freelens \
+	ca.desrt.dconf-editor \
 	com.bitwarden.desktop \
 	com.calibre_ebook.calibre \
 	com.discordapp.Discord \
+	com.github.IsmaelMartinez.teams_for_linux \
+	com.github.jeromerobert.pdfarranger \
+	com.github.KRTirtho.Spotube \
 	com.github.maoschanz.drawing \
 	com.github.PintaProject.Pinta \
 	com.github.tchx84.Flatseal \
 	com.google.Chrome \
+	com.heroicgameslauncher.hgl \
 	com.mattjakeman.ExtensionManager \
+	com.orcaslicer.OrcaSlicer \
 	com.rafaelmardojai.Blanket \
+	com.usebottles.bottles \
+	dev.geopjr.Tuba \
 	io.github.flattool.Warehouse \
+	io.github.ilya_zlobintsev.LACT \
+	io.github.kolunmi.Bazaar \
+	io.github.prateekmedia.appimagepool \
 	io.github.thetumultuousunicornofdarkness.cpu-x \
 	it.mijorus.gearlever \
+	net.davidotek.pupgui2 \
 	net.nokyan.Resources \
+	no.bragefuglseth.Keypunch \
 	org.chromium.Chromium \
 	org.gnome.Extensions \
 	org.gnome.PowerStats \
+	org.kde.filelight \
 	org.libreoffice.LibreOffice \
+	org.luanti.luanti \
 	org.mozilla.thunderbird \
+	org.pgadmin.pgadmin4 \
 	org.qbittorrent.qBittorrent \
 	org.telegram.desktop \
 	org.videolan.VLC \
+	page.tesk.Refine \
 	us.zoom.Zoom

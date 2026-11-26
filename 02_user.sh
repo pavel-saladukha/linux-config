@@ -26,7 +26,7 @@ joplin_desktop=$(bash scripts/setup-appimages)
 
     work_dir=$(mktemp -d)
     trap 'rm -rf -- "$work_dir"' EXIT
-    for uuid in AlphabeticalAppGrid@stuarthayhurst blur-my-shell@aunetx PrivacyMenu@stuarthayhurst nightthemeswitcher@romainvigier.fr; do
+    for uuid in AlphabeticalAppGrid@stuarthayhurst blur-my-shell@aunetx PrivacyMenu@stuarthayhurst nightthemeswitcher@romainvigier.fr tilingshell@ferrarodomenico.com; do
         curl -fsSL --retry 2 --get https://extensions.gnome.org/extension-info/ \
             --data-urlencode "uuid=$uuid" --data-urlencode "shell_version=$shell_major" \
             -o "$work_dir/extension.json"
