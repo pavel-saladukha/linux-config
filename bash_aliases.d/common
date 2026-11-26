@@ -1,15 +1,22 @@
-alias repos-update='
-sudo dnf check-update || true
-sudo dnf update -y
-flatpak update -y
-sudo rclone selfupdate
-sdk update
-sudo wget https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -O /usr/local/bin/yq
-sudo chmod +x /usr/local/bin/yq
-curl --output-dir /tmp -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-sudo install -o root -g root -m 0755 /tmp/kubectl /usr/local/bin/kubectl'
+system-update() {
+    local status=0
+    sudo dnf check-update || true
+    sudo dnf update -y || status=1
+    flatpak update -y || status=1
+    sudo rclone selfupdate || status=1
+    if declare -F sdk >/dev/null; then
+        sdk update || status=1
+    fi
+    "$HOME/.local/bin/linux-config-update-cli" || status=1
+    flatpak run it.mijorus.gearlever --update --all --yes || status=1
+    return "$status"
+}
 
-alias repos-clean='sudo dnf autoremove -y && sudo dnf clean all && flatpak uninstall --unused'
+alias system-clean='sudo dnf autoremove -y && sudo dnf clean all && flatpak uninstall --unused'
+alias repos-update='system-update'
+alias repos-clean='system-clean'
+alias work-update='topgrade --only sdkman'
+
 alias la='ls -la'
 
 alias fli='flatpak install'
